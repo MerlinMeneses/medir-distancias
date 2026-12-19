@@ -67,7 +67,12 @@ export function RouteMap({
     });
     ro.observe(el);
 
+    const initTimer = window.setTimeout(() => {
+      map.invalidateSize({ animate: false });
+    }, 300);
+
     return () => {
+      window.clearTimeout(initTimer);
       ro.disconnect();
       map.remove();
       mapRef.current = null;
