@@ -38,7 +38,7 @@ export async function startLocationWatcher(
           : undefined,
         requestPermissions: true,
         stale: false,
-        distanceFilter: 2,
+        distanceFilter: 0,
       },
       (position?: Location, error?: CallbackError) => {
         if (error) {
