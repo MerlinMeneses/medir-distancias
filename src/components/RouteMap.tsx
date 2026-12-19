@@ -2,10 +2,11 @@ import L from 'leaflet';
 import { LocateFixed } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { MAP_CONFIG, ZONE_META } from '../config/appConfig';
-import type { GpsSignalStatus, TrackPoint } from '../types/activity';
+import type { GpsSignalStatus, LivePosition, TrackPoint } from '../types/activity';
 
 interface RouteMapProps {
   points: TrackPoint[];
+  livePosition?: LivePosition | null;
   gpsStatus?: GpsSignalStatus;
   gpsMessage?: string;
   onCenterRequest?: () => void;
@@ -18,6 +19,7 @@ interface RouteMapProps {
 
 export function RouteMap({
   points,
+  livePosition = null,
   gpsStatus = 'disconnected',
   gpsMessage = 'GPS sin conectar',
   onCenterRequest,
@@ -137,8 +139,21 @@ export function RouteMap({
       }).addTo(map);
     }
 
-    // Current position pulsing dot
-    const last = points[points.length - 1];
+    // Current position pulsing dot (always prefers livePosition for real-time movement)
+    const last = livePosition
+      ? { lat: livePosition.lat, lng: livePosition.lng }
+      : points.length > 0
+        ? points[points.length - 1]
+        : null;
+
+    if (!last) {
+      if (markerRef.current) {
+        markerRef.current.remove();
+        markerRef.current = null;
+      }
+      return;
+    }
+
     const icon = L.divIcon({
       className: 'custom-gps-dot',
       html: `<div style="position:relative;width:18px;height:18px;display:flex;align-items:center;justify-content:center;">
@@ -155,7 +170,7 @@ export function RouteMap({
       markerRef.current = L.marker([last.lat, last.lng], { icon }).addTo(map);
     }
 
-    if (fitToRoute) {
+    if (fitToRoute && points.length > 0) {
       const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng]));
       if (bounds.isValid()) {
         map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
@@ -164,9 +179,9 @@ export function RouteMap({
       map.setView([last.lat, last.lng], MAP_CONFIG.trackingZoom, { animate: true });
       hasAutoCenteredRef.current = true;
     } else {
-      map.panTo([last.lat, last.lng], { animate: true, duration: 0.4 });
+      map.panTo([last.lat, last.lng], { animate: true, duration: 0.35 });
     }
-  }, [points, fitToRoute]);
+  }, [points, livePosition, fitToRoute]);
 
   // Manual center request trigger
   useEffect(() => {

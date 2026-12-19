@@ -23,7 +23,7 @@ export const DEFAULT_THRESHOLDS: SpeedThresholds = {
  * GPS filtering rules matched to the original app behavior.
  */
 export const GPS_RULES = {
-  maxAccuracyMeters: 40,
+  maxAccuracyMeters: 65,
   maxSpeedMps: 15, // 54 km/h
   minSegmentMeters: 2,
   staleSignalMs: 15_000,

@@ -189,8 +189,11 @@ export function App() {
     }
 
     let cancelled = false;
+    let webWatchId: number | null = null;
     acquireWakeLock().catch(() => {});
 
+    // Dual-source live tracking:
+    // 1) Native BackgroundGeolocation watcher (keeps running with screen locked)
     startLocationWatcher(backgroundMode, {
       onFix: (fix) => {
         if (cancelled) return;
@@ -222,8 +225,43 @@ export function App() {
         }
       });
 
+    // 2) Simultaneous foreground WebView GPS watcher for instant real-time map updates
+    if (isNative && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+      webWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          if (cancelled) return;
+          setSession((prev) =>
+            applyGpsFix(
+              prev,
+              {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+                accuracy: pos.coords.accuracy,
+                speedMps: pos.coords.speed,
+                altitude: pos.coords.altitude,
+                altitudeAccuracy: pos.coords.altitudeAccuracy,
+                timestamp: pos.timestamp || Date.now(),
+              },
+              thresholdsRef.current,
+            ),
+          );
+        },
+        () => {
+          // Silent: native watcher handles error UI
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 1000,
+        },
+      );
+    }
+
     return () => {
       cancelled = true;
+      if (webWatchId !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(webWatchId);
+      }
       if (watcherRef.current) {
         watcherRef.current.stop().catch(() => {});
         watcherRef.current = null;
@@ -443,6 +481,7 @@ export function App() {
               <div className="space-y-4">
                 <RouteMap
                   points={session.points}
+                  livePosition={session.livePosition}
                   gpsStatus={session.gpsStatus}
                   gpsMessage={session.gpsMessage}
                   onCenterRequest={handleCenterOnMe}

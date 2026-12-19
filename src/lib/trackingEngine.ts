@@ -24,6 +24,7 @@ export function createInitialSession(): TrackingSessionState {
     lastTickAt: null,
     lastAcceptedFix: null,
     lastFixReceivedAt: null,
+    livePosition: null,
     meters: 0,
     totalSeconds: 0,
     currentSpeedKmh: 0,
@@ -171,10 +172,19 @@ export function applyGpsFix(
   thresholds: SpeedThresholds,
   now = Date.now(),
 ): TrackingSessionState {
-  // Always reject weak accuracy fixes
+  const livePosition = {
+    lat: fix.latitude,
+    lng: fix.longitude,
+    acc: Number.isFinite(fix.accuracy) ? fix.accuracy : 999,
+    ts: fix.timestamp || now,
+  };
+
+  // Always update live dot position even when accuracy is weak
   if (!Number.isFinite(fix.accuracy) || fix.accuracy > GPS_RULES.maxAccuracyMeters) {
     return {
       ...prev,
+      livePosition,
+      lastFixReceivedAt: now,
       gpsStatus: 'weak',
       gpsMessage: `Señal GPS débil (±${Math.round(fix.accuracy)} m)`,
     };
@@ -188,6 +198,8 @@ export function applyGpsFix(
   ) {
     return {
       ...prev,
+      livePosition,
+      lastFixReceivedAt: now,
       gpsStatus: 'unstable',
       gpsMessage: 'Señal GPS inestable',
     };
@@ -197,6 +209,7 @@ export function applyGpsFix(
   if (prev.status !== 'recording') {
     return {
       ...prev,
+      livePosition,
       lastFixReceivedAt: now,
       gpsStatus: 'connected',
       gpsMessage: `GPS listo (±${Math.round(fix.accuracy)} m)`,
@@ -212,16 +225,8 @@ export function applyGpsFix(
     fix.speedMps !== null && Number.isFinite(fix.speedMps) ? fix.speedMps : null;
 
   if (lastFix !== null) {
-    const dtSec = (fix.timestamp - lastFix.timestamp) / 1000;
-    if (dtSec <= 0) {
-      // Ignore non-increasing timestamp fixes
-      return {
-        ...base,
-        lastFixReceivedAt: now,
-        gpsStatus: 'connected',
-        gpsMessage: `GPS conectado (±${Math.round(fix.accuracy)} m)`,
-      };
-    }
+    const rawDtSec = (fix.timestamp - lastFix.timestamp) / 1000;
+    const dtSec = rawDtSec > 0 ? rawDtSec : Math.max(0.5, (now - (base.lastFixReceivedAt ?? now)) / 1000);
 
     const segmentMeters = haversineMeters(
       lastFix.latitude,
@@ -234,6 +239,8 @@ export function applyGpsFix(
     if (derivedSpeedMps > GPS_RULES.maxSpeedMps) {
       return {
         ...base,
+        livePosition,
+        lastFixReceivedAt: now,
         gpsStatus: 'unstable',
         gpsMessage: 'Señal GPS inestable',
       };
@@ -267,7 +274,7 @@ export function applyGpsFix(
     altitudeCount += 1;
   }
 
-  // Append point for first fix of the leg or when movement >= 3m
+  // Append point for first fix of the leg or when movement >= minSegmentMeters
   const shouldAppendPoint = lastFix === null || addedMeters >= GPS_RULES.minSegmentMeters;
   const points = shouldAppendPoint
     ? [
@@ -275,7 +282,7 @@ export function applyGpsFix(
         {
           lat: fix.latitude,
           lng: fix.longitude,
-          ts: fix.timestamp,
+          ts: fix.timestamp || now,
           speedKmh,
           zone,
           leg: base.leg,
@@ -290,6 +297,7 @@ export function applyGpsFix(
 
   return {
     ...base,
+    livePosition,
     lastAcceptedFix: fix,
     lastFixReceivedAt: now,
     meters: base.meters + addedMeters,

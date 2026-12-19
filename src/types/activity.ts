@@ -53,6 +53,13 @@ export interface ZoneTimes {
  */
 export type SpeedBins = Record<string, number>;
 
+export interface LivePosition {
+  lat: number;
+  lng: number;
+  acc: number;
+  ts: number;
+}
+
 export interface TrackingSessionState {
   sessionId: string;
   status: ActivityStatus;
@@ -62,6 +69,7 @@ export interface TrackingSessionState {
   lastTickAt: number | null;
   lastAcceptedFix: GpsFix | null;
   lastFixReceivedAt: number | null;
+  livePosition: LivePosition | null;
   meters: number;
   totalSeconds: number;
   currentSpeedKmh: number;
