@@ -221,11 +221,23 @@ export function applyGpsFix(
   const lastFix = base.lastAcceptedFix;
 
   let addedMeters = 0;
+  let shouldUpdateAnchor = lastFix === null;
   let speedMps =
     fix.speedMps !== null && Number.isFinite(fix.speedMps) ? fix.speedMps : null;
 
   if (lastFix !== null) {
     const rawDtSec = (fix.timestamp - lastFix.timestamp) / 1000;
+    // Ignore near-duplicate overlapping fixes from dual GPS sources (< 0.25s)
+    if (rawDtSec >= 0 && rawDtSec < 0.25) {
+      return {
+        ...base,
+        livePosition,
+        lastFixReceivedAt: now,
+        gpsStatus: 'connected',
+        gpsMessage: `GPS conectado (±${Math.round(fix.accuracy)} m)`,
+      };
+    }
+
     const dtSec = rawDtSec > 0 ? rawDtSec : Math.max(0.5, (now - (base.lastFixReceivedAt ?? now)) / 1000);
 
     const segmentMeters = haversineMeters(
@@ -248,17 +260,24 @@ export function applyGpsFix(
 
     if (segmentMeters >= GPS_RULES.minSegmentMeters) {
       addedMeters = segmentMeters;
-      if (speedMps === null) {
+      shouldUpdateAnchor = true;
+      // Prefer derived speed when sensor reports null or 0 while clearly moving
+      if (speedMps === null || (speedMps <= 0.05 && derivedSpeedMps > 0.2)) {
         speedMps = derivedSpeedMps;
       }
     } else if (speedMps === null) {
-      speedMps = 0;
+      // Keep previous speed slightly decayed instead of slamming to 0 instantly
+      speedMps = Math.max(0, (base.currentSpeedKmh / 3.6) * 0.65);
     }
   } else if (speedMps === null) {
     speedMps = 0;
   }
 
-  const speedKmh = Math.max(0, speedMps * 3.6);
+  const rawSpeedKmh = Math.max(0, speedMps * 3.6);
+  const speedKmh =
+    lastFix !== null && rawSpeedKmh > 0 && base.currentSpeedKmh > 0
+      ? rawSpeedKmh * 0.75 + base.currentSpeedKmh * 0.25
+      : rawSpeedKmh;
   const zone = classifyZone(speedKmh, thresholds);
 
   let altitudeSum = base.altitudeSum;
@@ -275,8 +294,7 @@ export function applyGpsFix(
   }
 
   // Append point for first fix of the leg or when movement >= minSegmentMeters
-  const shouldAppendPoint = lastFix === null || addedMeters >= GPS_RULES.minSegmentMeters;
-  const points = shouldAppendPoint
+  const points = shouldUpdateAnchor
     ? [
         ...base.points,
         {
@@ -298,7 +316,7 @@ export function applyGpsFix(
   return {
     ...base,
     livePosition,
-    lastAcceptedFix: fix,
+    lastAcceptedFix: shouldUpdateAnchor ? fix : base.lastAcceptedFix,
     lastFixReceivedAt: now,
     meters: base.meters + addedMeters,
     currentSpeedKmh: speedKmh,

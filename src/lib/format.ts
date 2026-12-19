@@ -21,7 +21,7 @@ export function formatSpeedKmh(speedKmh: number): string {
 }
 
 export function formatPace(meters: number, totalSeconds: number): string {
-  if (meters < 10 || totalSeconds <= 0) {
+  if (meters < 1 || totalSeconds < 1) {
     return '—:— /km';
   }
   const secPerKm = totalSeconds / (meters / 1000);

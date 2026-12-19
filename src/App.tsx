@@ -252,7 +252,7 @@ export function App() {
         {
           enableHighAccuracy: true,
           timeout: 15000,
-          maximumAge: 1000,
+          maximumAge: 0,
         },
       );
     }
