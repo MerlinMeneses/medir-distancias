@@ -69,14 +69,10 @@ export const ZONE_META = {
 } as const;
 
 export const MAP_CONFIG = {
-  // CartoDB Positron light basemap matches the clean off-white aesthetic
-  tileUrl:
-    'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?api_key=' +
-    (import.meta.env.VITE_CARTO_API_KEY ||
-      'eyJhbGciOiJIUzI1NiJ9.eyJhIjoiYWNfazU1cWo4ZmciLCJqdGkiOiJlZWIxOTViZTU0YzY2MjQwMWRlMDE1N2U4MjhkYTZiYiJ9.QiOlOsE1KOZzLx89OKhUFUHqQ9WKXcPr_0LMOtQIGCI'),
-  cartoApiName: import.meta.env.VITE_CARTO_API_NAME || 'GPSejercicio',
+  // OpenStreetMap standard tiles (free, no API key required, works directly in Android/iOS WebView)
+  tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   tileAttribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>',
+    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
   fallbackCenter: [23.6345, -102.5528] as [number, number], // México default overview
   fallbackZoom: 4,
   trackingZoom: 16,

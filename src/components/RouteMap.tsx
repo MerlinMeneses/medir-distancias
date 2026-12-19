@@ -52,7 +52,6 @@ export function RouteMap({
     L.tileLayer(MAP_CONFIG.tileUrl, {
       attribution: MAP_CONFIG.tileAttribution,
       maxZoom: 19,
-      subdomains: 'abcd',
     }).addTo(map);
 
     if (interactive) {
